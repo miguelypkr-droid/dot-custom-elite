@@ -119,7 +119,7 @@
         "background_color_top": "{{ settings.color_palette.color1 }}",
         "text_color_top": "{{ settings.color_palette.background }}",
         "background_color_bottom": "#000000",
-        "text_color_bottom": "#E5B14B",
+        "text_color_bottom": "#E1C285",
         "bubble_style": "default",
         "bubble_background_color": "",
         "bubble_text_color": "",
