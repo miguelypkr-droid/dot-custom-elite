@@ -574,7 +574,10 @@
   }
 
   .header.header--boxed {
-    width: min(100% - 2 * min(var(--header-box-side-margin), 4vw), var(--header-box-max-width));
+    --header-box-side: min(var(--header-box-side-margin), 4vw);
+
+    width: calc(100% - var(--header-box-side) * 2);
+    max-width: var(--header-box-max-width);
     margin-block-start: var(--header-box-gap);
     margin-inline: auto;
   }
@@ -1573,7 +1576,7 @@
       "id": "boxed",
       "label": "Mostrar como rectángulo flotante",
       "info": "Usa el fondo de la fila superior para todo el menú, salvo que elijas otros colores.",
-      "default": false
+      "default": true
     },
     {
       "type": "range",
