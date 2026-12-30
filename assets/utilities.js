@@ -899,6 +899,15 @@ export function setHeaderMenuStyle() {
 }
 
 /**
+ * The space a boxed header keeps above itself. 0 for a full-width header.
+ * @param {HTMLElement} header
+ * @returns {number}
+ */
+export function getHeaderGap(header) {
+  return parseFloat(getComputedStyle(header).marginTop) || 0;
+}
+
+/**
  * Header group includes the header (with the menu, etc) and other sections like announcements, dividers, etc.
  * @param {HTMLElement | null} header - The header element
  * @param {HTMLElement | null} headerGroup - The header group element, defaults to the #header-group element
@@ -920,7 +929,7 @@ export function calculateHeaderGroupHeight(
   // section down by the header's height using a margin, which offsetHeight also
   // excludes — so the header's height has to be added back manually.
   if (header instanceof HTMLElement && header.hasAttribute('transparent') && header.parentElement?.nextElementSibling) {
-    return totalHeight + header.offsetHeight;
+    return totalHeight + header.offsetHeight + getHeaderGap(header);
   }
 
   return totalHeight;
@@ -955,7 +964,7 @@ function updateHeaderHeights() {
   if (!(header instanceof HTMLElement)) return;
 
   // Calculate initial heights
-  const headerHeight = header.offsetHeight;
+  const headerHeight = header.offsetHeight + getHeaderGap(header);
   const headerGroupHeight = calculateHeaderGroupHeight(header);
   const headerTopRow = /** @type {HTMLElement} | null */ (header.querySelector('.header__row--top'));
 

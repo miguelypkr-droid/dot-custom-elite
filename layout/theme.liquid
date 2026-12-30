@@ -70,7 +70,8 @@
             if (!header || !headerGroup) return;
             measured = true;
 
-            const headerHeight = header.offsetHeight;
+            // The margin is the gap above a boxed header. Mimics getHeaderGap() in utilities.js
+            const headerHeight = header.offsetHeight + (parseFloat(getComputedStyle(header).marginTop) || 0);
 
             let headerGroupHeight = 0;
             for (const element of headerGroup.children) {

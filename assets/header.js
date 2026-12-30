@@ -1,5 +1,5 @@
 import { Component } from '@theme/component';
-import { onDocumentLoaded, changeMetaThemeColor, setHeaderMenuStyle } from '@theme/utilities';
+import { onDocumentLoaded, changeMetaThemeColor, getHeaderGap, setHeaderMenuStyle } from '@theme/utilities';
 import {
   getScrollTop,
   getScrollEventTarget,
@@ -75,7 +75,7 @@ class HeaderComponent extends Component {
 
     // The initial height is calculated using the .offsetHeight property, which returns an integer.
     // We round to the nearest integer to avoid unnecessaary reflows.
-    const roundedHeaderHeight = Math.round(entry.borderBoxSize[0].blockSize);
+    const roundedHeaderHeight = Math.round(entry.borderBoxSize[0].blockSize + getHeaderGap(this));
     document.body.style.setProperty('--header-height', `${roundedHeaderHeight}px`);
 
     // Check if the menu drawer should be hidden in favor of the header menu
@@ -91,9 +91,13 @@ class HeaderComponent extends Component {
   #observeStickyPosition = (alwaysSticky = true) => {
     if (this.#intersectionObserver) return;
 
+    // A boxed header sticks below a gap, so it never touches the edge of the root. Shrink the root
+    // by that gap to still detect it. An explicit root is needed for the margin to apply in iframes.
+    const gap = alwaysSticky ? getHeaderGap(this) : 0;
     const config = {
       threshold: alwaysSticky ? 1 : 0,
-      root: getIntersectionRoot(),
+      root: getIntersectionRoot() ?? (gap > 0 ? document : null),
+      rootMargin: `${-gap}px 0px 0px 0px`,
     };
 
     this.#intersectionObserver = new IntersectionObserver(([entry]) => {
@@ -178,7 +182,7 @@ class HeaderComponent extends Component {
     const scrollTop = getScrollTop();
     const headerTop = this.getBoundingClientRect().top;
     const isScrollingUp = scrollTop < this.#lastScrollTop;
-    const isAtTop = headerTop >= 0;
+    const isAtTop = headerTop >= getHeaderGap(this);
 
     if (this.#timeout) {
       clearTimeout(this.#timeout);
@@ -287,7 +291,8 @@ onDocumentLoaded(() => {
           entry.target !== header ||
           (header.hasAttribute('transparent') && header.parentElement?.nextElementSibling)
         ) {
-          return totalHeight + (entry.borderBoxSize[0]?.blockSize ?? 0);
+          const gap = entry.target === header ? getHeaderGap(header) : 0;
+          return totalHeight + (entry.borderBoxSize[0]?.blockSize ?? 0) + gap;
         }
         return totalHeight;
       }, 0);

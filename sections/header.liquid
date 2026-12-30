@@ -27,6 +27,22 @@
   elsif section.settings.enable_transparent_header_collection and template.name == 'collection'
     assign transparent = 'always'
     assign transparent_text_color_setting = section.settings.text_color_transparent_collection
+  elsif section.settings.enable_transparent_header_others and template.name != 'index' and template.name != 'product' and template.name != 'collection'
+    assign transparent = 'always'
+    assign transparent_text_color_setting = section.settings.text_color_transparent_others
+  endif
+
+  # The boxed header is a single block of color: unless they are set, the
+  # bottom row's colors follow the top row's.
+  assign background_color_bottom = section.settings.background_color_bottom
+  assign text_color_bottom = section.settings.text_color_bottom
+  if section.settings.boxed
+    if background_color_bottom == blank
+      assign background_color_bottom = section.settings.background_color_top
+    endif
+    if text_color_bottom == blank
+      assign text_color_bottom = section.settings.text_color_top
+    endif
   endif
 
   if section.settings.enable_sticky_header == 'always'
@@ -162,6 +178,10 @@
     assign show_country = false
   endif
 
+  if section.settings.show_actions == false
+    assign order = order | replace: ',actions', ''
+  endif
+
   assign bottom_row_blocks = ''
 
   if section.settings.menu_row == 'bottom'
@@ -191,7 +211,7 @@
     assign header_height_class = ' header--compact'
   endif
 
-  if bottom_row_blocks.size > 0 and section.settings.background_color_top == section.settings.background_color_bottom and section.settings.divider_width == 0
+  if bottom_row_blocks.size > 0 and section.settings.background_color_top == background_color_bottom and section.settings.divider_width == 0
     assign collapse_header_paddings_class = 'header--collapse-row-paddings'
   endif
 
@@ -199,6 +219,13 @@
 
   if header_height_class
     assign class = class | append: ' ' | append: header_height_class
+  endif
+
+  if section.settings.boxed
+    assign class = class | append: ' header--boxed'
+    if section.settings.boxed_shadow
+      assign class = class | append: ' header--boxed-shadow'
+    endif
   endif
 
   if collapse_header_paddings_class
@@ -211,7 +238,7 @@
 
   # Only explicit colors make a row transparent
   assign top_row_color = section.settings.background_color_top
-  assign bottom_row_color = section.settings.background_color_bottom
+  assign bottom_row_color = background_color_bottom
 
   if top_row_color != blank and top_row_color.alpha != 1
     assign top_transparent = true
@@ -360,8 +387,13 @@
     data-header-rows="single"
   {% endif %}
   style="
+    {% if section.settings.boxed %}
+      --header-box-max-width: {{ section.settings.boxed_max_width }}px;
+      --header-box-side-margin: {{ section.settings.boxed_side_margin }}px;
+      --header-box-gap: {{ section.settings.boxed_top_margin }}px;
+    {% endif %}
     --color-background-top-row: rgba({{ section.settings.background_color_top.rgba | default: settings.page_background_color.rgba }});
-    --color-background-bottom-row: rgba({{ section.settings.background_color_bottom.rgba | default: settings.page_background_color.rgba }});
+    --color-background-bottom-row: rgba({{ background_color_bottom.rgba | default: settings.page_background_color.rgba }});
     {% if transparent and text_color_transparent != blank %}
       --color-transparent-text: {{ text_color_transparent }};
       --color-transparent-text-rgb: {{ text_color_transparent.rgb }};
@@ -406,8 +438,12 @@
   {% for row in rows %}
     {% liquid
       assign background = 'background_color_' | append: row
-      assign row_setting = 'background_color_' | append: row
-      assign text_setting = 'text_color_' | append: row
+      assign row_background_color = section.settings.background_color_top
+      assign row_text_color = section.settings.text_color_top
+      if row == 'bottom'
+        assign row_background_color = background_color_bottom
+        assign row_text_color = text_color_bottom
+      endif
       assign row_class_id = row | append: '-' | append: section.id
       assign row_class = ' color-custom-' | append: row_class_id
       assign class = 'header__row header__row--[row] color-[row_background] section section--full-width-margin section--[section-width]' | replace: '[row]', row | replace: '[row_background]', section.settings[background] | replace: '[section-width]', section.settings.section_width
@@ -459,7 +495,7 @@
 
     {% capture content %}
       {% if custom_color_styles %}
-        {% render 'contrast-override', background_color: section.settings[row_setting], text_color: section.settings[text_setting], section_id: row_class_id %}
+        {% render 'contrast-override', background_color: row_background_color, text_color: row_text_color, section_id: row_class_id %}
       {% endif %}
       {% render 'header-row',
         row: row,
@@ -529,6 +565,22 @@
         color var(--header-content-transition-timing),
         border-color var(--header-content-transition-timing);
     }
+  }
+
+  /* Boxed header: a floating rectangle, inset from the page edges.
+     flow-root keeps the gap inside the sticky section, so it stays while scrolling. */
+  .header-section:has(> .header--boxed) {
+    display: flow-root;
+  }
+
+  .header.header--boxed {
+    width: min(100% - 2 * min(var(--header-box-side-margin), 4vw), var(--header-box-max-width));
+    margin-block-start: var(--header-box-gap);
+    margin-inline: auto;
+  }
+
+  .header--boxed-shadow:is(:not([transparent]), [data-sticky-state='active']) .header__underlay-closed {
+    box-shadow: 0 8px 30px rgb(0 0 0 / 0.15);
   }
 
   #header-component :is(.header-menu, .dropdown-localization) {
@@ -654,6 +706,16 @@
   #header-component {
     --submenu-height: 0px;
     --full-open-header-height: 0px;
+  }
+
+  /* On the page, --header-height includes the gap above a boxed header. Inside the header it
+     must be the height of the box alone, because the underlays and submenus are drawn from it. */
+  .header-section:has(> .header--boxed) {
+    --header-height-with-gap: var(--header-height);
+  }
+
+  #header-component.header--boxed {
+    --header-height: calc(var(--header-height-with-gap) - var(--header-box-gap));
   }
 
   #header-group:has(#header-component[sticky]) {
@@ -1504,6 +1566,57 @@
     },
     {
       "type": "header",
+      "content": "Formato de caja"
+    },
+    {
+      "type": "checkbox",
+      "id": "boxed",
+      "label": "Mostrar como rectángulo flotante",
+      "info": "Usa el fondo de la fila superior para todo el menú, salvo que elijas otros colores.",
+      "default": false
+    },
+    {
+      "type": "range",
+      "id": "boxed_max_width",
+      "label": "Ancho máximo",
+      "min": 600,
+      "max": 2400,
+      "step": 20,
+      "unit": "px",
+      "default": 1860,
+      "visible_if": "{{ section.settings.boxed }}"
+    },
+    {
+      "type": "range",
+      "id": "boxed_side_margin",
+      "label": "Margen a los lados",
+      "min": 0,
+      "max": 100,
+      "step": 2,
+      "unit": "px",
+      "default": 32,
+      "visible_if": "{{ section.settings.boxed }}"
+    },
+    {
+      "type": "range",
+      "id": "boxed_top_margin",
+      "label": "Separación de arriba",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "default": 16,
+      "visible_if": "{{ section.settings.boxed }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "boxed_shadow",
+      "label": "Sombra",
+      "default": true,
+      "visible_if": "{{ section.settings.boxed }}"
+    },
+    {
+      "type": "header",
       "content": "t:content.appearance"
     },
     {
@@ -1611,6 +1724,12 @@
     {
       "type": "header",
       "content": "t:content.utilities"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_actions",
+      "label": "Mostrar carrito y cuenta",
+      "default": true
     },
     {
       "type": "select",
@@ -1831,6 +1950,31 @@
       "label": "t:settings.text_color_transparent",
       "placeholder": "t:settings.default",
       "visible_if": "{{ section.settings.enable_transparent_header_collection }}"
+    },
+    {
+      "type": "header",
+      "content": "Otras páginas (contacto, blog, carrito…)"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_transparent_header_others",
+      "label": "t:settings.transparent_background",
+      "info": "Actívalo solo si esas páginas empiezan con una imagen o un color de fondo.",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "others_inverse_logo",
+      "label": "t:settings.inverse_logo",
+      "default": false,
+      "visible_if": "{{ section.settings.enable_transparent_header_others }}"
+    },
+    {
+      "type": "color",
+      "id": "text_color_transparent_others",
+      "label": "t:settings.text_color_transparent",
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ section.settings.enable_transparent_header_others }}"
     }
   ],
   "presets": []

@@ -194,6 +194,7 @@
   .curved-slideshow {
     --cs-gutter: 20px;
     --cs-controls-space: 24px;
+    --cs-top-offset: 0px;
 
     display: block;
     position: relative;
@@ -202,6 +203,11 @@
     isolation: isolate;
     color: var(--cs-text-color);
     touch-action: pan-y pinch-zoom;
+  }
+
+  /* First on the page under a transparent header: keep the content clear of the menu. */
+  main > .shopify-section:first-child > .curved-slideshow {
+    --cs-top-offset: calc(var(--header-height, 0px) * var(--transparent-header-offset-boolean, 0));
   }
 
   .curved-slideshow--multiple {
@@ -255,7 +261,7 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
-    padding: 40px var(--cs-gutter) calc(var(--cs-wave-height) + var(--cs-controls-space));
+    padding: calc(var(--cs-top-offset) + 40px) var(--cs-gutter) calc(var(--cs-wave-height) + var(--cs-controls-space));
   }
 
   .curved-slideshow__text {
@@ -464,13 +470,13 @@
     }
 
     .curved-slideshow__slide {
-      min-height: var(--cs-height);
+      min-height: calc(var(--cs-height) + var(--cs-top-offset));
     }
 
     .curved-slideshow__content {
       flex-direction: row;
       gap: 40px;
-      padding-top: 16px;
+      padding-top: calc(var(--cs-top-offset) + 16px);
     }
 
     .curved-slideshow__slide--image-left .curved-slideshow__content {
@@ -500,7 +506,7 @@
     }
 
     .curved-slideshow__arrow {
-      top: calc((100% - var(--cs-wave-height)) / 2 - 22px);
+      top: calc((100% + var(--cs-top-offset) - var(--cs-wave-height)) / 2 - 22px);
       bottom: auto;
     }
   }
