@@ -22,7 +22,7 @@
             "type_preset": "h2",
             "font": "var(--font-body--family)",
             "line_height": "normal",
-            "letter_spacing": "normal",
+            "letter_spacing": "normal", 
             "case": "none",
             "wrap": "pretty",
             "background": false,
