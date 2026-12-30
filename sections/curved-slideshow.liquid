@@ -10,6 +10,27 @@
     assign wave_height = 0
   endif
 
+  case section.settings.wave_shape
+    when 'arc_down'
+      assign wave_start = 0
+      assign wave_path = 'M0 0C360 125 1080 125 1440 0'
+    when 'arc_up'
+      assign wave_start = 100
+      assign wave_path = 'M0 100C360 -30 1080 -30 1440 100'
+    else
+      assign wave_start = 35
+      assign wave_path = 'M0 35C120 85 220 95 340 80C460 65 560 5 680 8C800 11 880 70 1020 72C1160 74 1280 45 1440 80'
+  endcase
+
+  # The light needs room below the curve, or the section's edge would cut its glow.
+  assign show_led = false
+  assign led_space = 0
+  if section.settings.led and section.settings.wave_shape != 'none'
+    assign show_led = true
+    assign led_space = 40
+    assign wave_height = wave_height | plus: led_space
+  endif
+
   assign is_above_fold = false
   if section.index != blank and section.index < 3
     assign is_above_fold = true
@@ -17,7 +38,7 @@
 %}
 
 <curved-slideshow
-  class="curved-slideshow{% if has_multiple %} curved-slideshow--multiple{% endif %}{% if has_multiple and section.settings.show_arrows %} curved-slideshow--arrows{% endif %}"
+  class="curved-slideshow{% if has_multiple %} curved-slideshow--multiple{% endif %}{% if has_multiple and section.settings.show_arrows %} curved-slideshow--arrows{% endif %}{% if show_led %} curved-slideshow--led{% endif %}"
   role="region"
   aria-roledescription="carousel"
   aria-label="{{ 'accessibility.slideshow' | t }}"
@@ -29,11 +50,18 @@
     --cs-height: {{ section.settings.height }}px;
     --cs-media-height-mobile: {{ section.settings.media_height_mobile }}px;
     --cs-wave-height: {{ wave_height }}px;
+    {% if show_led %}
+      --cs-led-space: {{ led_space }}px;
+      --cs-led-color: {{ section.settings.led_color }};
+      --cs-led-width: {{ section.settings.led_width }}px;
+      --cs-led-glow: {{ section.settings.led_glow | divided_by: 100.0 }};
+    {% endif %}
     --cs-heading-size: {{ section.settings.heading_size }}px;
     --cs-heading-size-mobile: {{ section.settings.heading_size_mobile }}px;
     --cs-text-size: {{ section.settings.text_size }}px;
     --cs-text-width: {{ section.settings.text_width }}px;
     --cs-text-color: {{ section.settings.text_color }};
+    {% if section.settings.heading_color != blank %}--cs-heading-color: {{ section.settings.heading_color }};{% endif %}
     {% if section.settings.wave_color != blank %}--cs-wave-color: {{ section.settings.wave_color }};{% endif %}
     {% if section.settings.background != blank %}--cs-background: {{ section.settings.background }};{% endif %}
     --cs-overlay-color: {{ section.settings.overlay_color }};
@@ -127,15 +155,23 @@
       aria-hidden="true"
       focusable="false"
     >
-      {% case section.settings.wave_shape %}
-        {% when 'arc_down' %}
-          <path d="M0 0C360 125 1080 125 1440 0V101H0Z" />
-        {% when 'arc_up' %}
-          <path d="M0 100C360 -30 1080 -30 1440 100V101H0Z" />
-        {% else %}
-          <path d="M0 35C120 85 220 95 340 80C460 65 560 5 680 8C800 11 880 70 1020 72C1160 74 1280 45 1440 80V101H0Z" />
-      {% endcase %}
+      <path d="{{ wave_path }}V101H0Z" />
     </svg>
+    {% if show_led %}
+      {% assign led_layers = 'ambient,halo,core' | split: ',' %}
+      {% for layer in led_layers %}
+        <svg
+          class="curved-slideshow__wave curved-slideshow__led curved-slideshow__led--{{ layer }}{% if section.settings.wave_flip %} curved-slideshow__wave--flip{% endif %}"
+          viewBox="0 0 1440 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="{{ wave_path }}H1540" vector-effect="non-scaling-stroke" />
+          <path d="M-100 {{ wave_start }}H0" vector-effect="non-scaling-stroke" />
+        </svg>
+      {% endfor %}
+    {% endif %}
   {% endif %}
 
   {% if has_multiple %}
@@ -275,7 +311,7 @@
 
   .curved-slideshow__heading.curved-slideshow__heading {
     margin: 0;
-    color: inherit;
+    color: var(--cs-heading-color, inherit);
     font-size: var(--cs-heading-size-mobile);
     line-height: 1.15;
     text-wrap: balance;
@@ -334,13 +370,48 @@
 
   .curved-slideshow__wave {
     position: absolute;
-    inset: auto 0 -1px;
+    inset: auto 0 calc(var(--cs-led-space, 0px) - 1px);
     z-index: 1;
     display: block;
     width: 100%;
-    height: calc(var(--cs-wave-height) + 1px);
+    height: calc(var(--cs-wave-height) - var(--cs-led-space, 0px) + 1px);
     fill: var(--cs-wave-color, var(--color-background, #fff));
     pointer-events: none;
+  }
+
+  /* LED strip along the curve. The blur is on each svg, not on its paths, so that
+     the stretched viewBox doesn't distort it. */
+  .curved-slideshow--led::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 1;
+    height: var(--cs-led-space);
+    background: var(--cs-wave-color, var(--color-background, #fff));
+    pointer-events: none;
+  }
+
+  .curved-slideshow__led {
+    overflow: visible;
+    fill: none;
+    stroke: var(--cs-led-color);
+  }
+
+  .curved-slideshow__led--ambient {
+    stroke-width: calc(var(--cs-led-width) + 18px);
+    filter: blur(14px);
+    opacity: var(--cs-led-glow);
+  }
+
+  .curved-slideshow__led--halo {
+    stroke-width: calc(var(--cs-led-width) + 5px);
+    filter: blur(4px);
+    opacity: calc(0.4 + var(--cs-led-glow) * 0.6);
+  }
+
+  .curved-slideshow__led--core {
+    stroke: color-mix(in srgb, var(--cs-led-color) 45%, #fff);
+    stroke-width: var(--cs-led-width);
   }
 
   .curved-slideshow__wave--flip {
@@ -758,6 +829,42 @@
       "default": false,
       "visible_if": "{{ section.settings.wave_shape == 'wave' }}"
     },
+    {
+      "type": "checkbox",
+      "id": "led",
+      "label": "Luz LED en el borde",
+      "default": true,
+      "visible_if": "{{ section.settings.wave_shape != 'none' }}"
+    },
+    {
+      "type": "color",
+      "id": "led_color",
+      "label": "Color de la luz",
+      "default": "#ffa53d",
+      "visible_if": "{{ section.settings.wave_shape != 'none' and section.settings.led }}"
+    },
+    {
+      "type": "range",
+      "id": "led_width",
+      "label": "Grosor de la luz",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "unit": "px",
+      "default": 3,
+      "visible_if": "{{ section.settings.wave_shape != 'none' and section.settings.led }}"
+    },
+    {
+      "type": "range",
+      "id": "led_glow",
+      "label": "Iluminación alrededor",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 45,
+      "visible_if": "{{ section.settings.wave_shape != 'none' and section.settings.led }}"
+    },
     { "type": "header", "content": "Tamaño" },
     {
       "type": "range",
@@ -780,6 +887,12 @@
       "default": 280
     },
     { "type": "header", "content": "Texto" },
+    {
+      "type": "color",
+      "id": "heading_color",
+      "label": "Color del título",
+      "info": "Vacío: usa el color del texto."
+    },
     { "type": "color", "id": "text_color", "label": "Color del texto", "default": "#ffffff" },
     {
       "type": "range",
