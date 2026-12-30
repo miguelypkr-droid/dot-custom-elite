@@ -47,7 +47,7 @@
         "effect": "slide",
         "show_arrows": true,
         "show_dots": true,
-        "background": "radial-gradient(rgba(0, 0, 0, 1), rgba(51, 51, 51, 1) 49%, rgba(51, 51, 51, 1) 100%)",
+        "background": "radial-gradient(rgba(51, 51, 51, 1), rgba(51, 51, 51, 1) 49%, rgba(0, 0, 0, 1) 100%)",
         "overlay_color": "{{ settings.color_palette.background }}",
         "overlay_opacity": 0,
         "wave_shape": "wave",
