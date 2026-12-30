@@ -1,0 +1,872 @@
+{% liquid
+  assign slide_count = section.blocks.size
+  assign has_multiple = false
+  if slide_count > 1
+    assign has_multiple = true
+  endif
+
+  assign wave_height = section.settings.wave_height
+  if section.settings.wave_shape == 'none'
+    assign wave_height = 0
+  endif
+
+  assign is_above_fold = false
+  if section.index != blank and section.index < 3
+    assign is_above_fold = true
+  endif
+%}
+
+<curved-slideshow
+  class="curved-slideshow{% if has_multiple %} curved-slideshow--multiple{% endif %}{% if has_multiple and section.settings.show_arrows %} curved-slideshow--arrows{% endif %}"
+  role="region"
+  aria-roledescription="carousel"
+  aria-label="{{ 'accessibility.slideshow' | t }}"
+  data-autoplay="{{ section.settings.autoplay }}"
+  data-interval="{{ section.settings.autoplay_seconds | times: 1000 }}"
+  data-pause-on-hover="{{ section.settings.pause_on_hover }}"
+  data-effect="{{ section.settings.effect }}"
+  style="
+    --cs-height: {{ section.settings.height }}px;
+    --cs-media-height-mobile: {{ section.settings.media_height_mobile }}px;
+    --cs-wave-height: {{ wave_height }}px;
+    --cs-heading-size: {{ section.settings.heading_size }}px;
+    --cs-heading-size-mobile: {{ section.settings.heading_size_mobile }}px;
+    --cs-text-size: {{ section.settings.text_size }}px;
+    --cs-text-width: {{ section.settings.text_width }}px;
+    --cs-text-color: {{ section.settings.text_color }};
+    {% if section.settings.wave_color != blank %}--cs-wave-color: {{ section.settings.wave_color }};{% endif %}
+    {% if section.settings.background != blank %}--cs-background: {{ section.settings.background }};{% endif %}
+    --cs-overlay-color: {{ section.settings.overlay_color }};
+    --cs-overlay-opacity: {{ section.settings.overlay_opacity | divided_by: 100.0 }};
+  "
+>
+  <div class="curved-slideshow__slides">
+    {% for block in section.blocks %}
+      {% liquid
+        assign background_image = block.settings.background_image | default: section.settings.background_image
+        assign loading = 'lazy'
+        assign fetchpriority = 'auto'
+        if forloop.first and is_above_fold
+          assign loading = 'eager'
+          assign fetchpriority = 'high'
+        endif
+      %}
+      <div
+        class="curved-slideshow__slide curved-slideshow__slide--image-{{ block.settings.image_position }}"
+        role="group"
+        aria-roledescription="slide"
+        aria-label="{{ 'accessibility.slide_status' | t: index: forloop.index, length: slide_count }}"
+        {% if forloop.first %}
+          data-active
+        {% else %}
+          inert
+        {% endif %}
+        {{ block.shopify_attributes }}
+      >
+        <div class="curved-slideshow__background">
+          {% if background_image != blank %}
+            {{
+              background_image
+              | image_url: width: 3840
+              | image_tag:
+                loading: loading,
+                fetchpriority: fetchpriority,
+                sizes: '100vw',
+                widths: '750, 1100, 1500, 1920, 2560, 3840',
+                alt: '',
+                draggable: 'false'
+            }}
+          {% endif %}
+        </div>
+
+        <div class="curved-slideshow__content">
+          <div class="curved-slideshow__text">
+            {% if block.settings.heading != blank %}
+              <{{ block.settings.heading_tag }} class="curved-slideshow__heading">
+                {{- block.settings.heading -}}
+              </{{ block.settings.heading_tag }}>
+            {% endif %}
+
+            {% if block.settings.text != blank %}
+              <div class="curved-slideshow__description">{{ block.settings.text }}</div>
+            {% endif %}
+
+            {% if block.settings.button_label != blank and block.settings.button_link != blank %}
+              <a class="curved-slideshow__button" href="{{ block.settings.button_link }}">
+                {{- block.settings.button_label | escape -}}
+              </a>
+            {% endif %}
+          </div>
+
+          {% if block.settings.front_image != blank %}
+            <div class="curved-slideshow__media">
+              {{
+                block.settings.front_image
+                | image_url: width: 1800
+                | image_tag:
+                  loading: loading,
+                  fetchpriority: fetchpriority,
+                  sizes: '(min-width: 750px) 50vw, 100vw',
+                  widths: '400, 600, 800, 1100, 1400, 1800',
+                  draggable: 'false'
+              }}
+            </div>
+          {% elsif request.design_mode %}
+            <div class="curved-slideshow__media">{{ 'product-1' | placeholder_svg_tag }}</div>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if section.settings.wave_shape != 'none' %}
+    <svg
+      class="curved-slideshow__wave{% if section.settings.wave_flip %} curved-slideshow__wave--flip{% endif %}"
+      viewBox="0 0 1440 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {% case section.settings.wave_shape %}
+        {% when 'arc_down' %}
+          <path d="M0 0C360 125 1080 125 1440 0V101H0Z" />
+        {% when 'arc_up' %}
+          <path d="M0 100C360 -30 1080 -30 1440 100V101H0Z" />
+        {% else %}
+          <path d="M0 35C120 85 220 95 340 80C460 65 560 5 680 8C800 11 880 70 1020 72C1160 74 1280 45 1440 80V101H0Z" />
+      {% endcase %}
+    </svg>
+  {% endif %}
+
+  {% if has_multiple %}
+    {% if section.settings.show_arrows %}
+      <button
+        type="button"
+        class="curved-slideshow__arrow curved-slideshow__arrow--previous"
+        data-previous
+        aria-label="{{ 'accessibility.slideshow_previous' | t }}"
+      >
+        {{- 'icon-chevron-left.svg' | inline_asset_content -}}
+      </button>
+      <button
+        type="button"
+        class="curved-slideshow__arrow curved-slideshow__arrow--next"
+        data-next
+        aria-label="{{ 'accessibility.slideshow_next' | t }}"
+      >
+        {{- 'icon-chevron-right.svg' | inline_asset_content -}}
+      </button>
+    {% endif %}
+
+    <div class="curved-slideshow__controls">
+      {% if section.settings.show_dots %}
+        {% for block in section.blocks %}
+          <button
+            type="button"
+            class="curved-slideshow__dot"
+            data-dot
+            aria-label="{{ 'accessibility.slide_status' | t: index: forloop.index, length: slide_count }}"
+            {% if forloop.first %}
+              aria-current="true"
+            {% endif %}
+          ></button>
+        {% endfor %}
+      {% endif %}
+
+      {% if section.settings.autoplay %}
+        <button
+          type="button"
+          class="curved-slideshow__toggle"
+          data-toggle
+          data-label-pause="{{ 'accessibility.slideshow_pause' | t }}"
+          data-label-play="{{ 'accessibility.slideshow_play' | t }}"
+          aria-label="{{ 'accessibility.slideshow_pause' | t }}"
+        >
+          <span class="curved-slideshow__icon-pause">{{- 'icon-pause.svg' | inline_asset_content -}}</span>
+          <span class="curved-slideshow__icon-play">{{- 'icon-play.svg' | inline_asset_content -}}</span>
+        </button>
+      {% endif %}
+    </div>
+  {% endif %}
+</curved-slideshow>
+
+{% stylesheet %}
+  .curved-slideshow {
+    --cs-gutter: 20px;
+    --cs-controls-space: 24px;
+
+    display: block;
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--cs-text-color);
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .curved-slideshow--multiple {
+    --cs-controls-space: 72px;
+  }
+
+  /* Every slide shares one grid cell, so the tallest slide sets the height and nothing jumps. */
+  .curved-slideshow__slides {
+    display: grid;
+    background: var(--cs-background, transparent);
+  }
+
+  .curved-slideshow__slide {
+    grid-area: 1 / 1;
+    position: relative;
+    display: flex;
+    min-width: 0;
+    visibility: hidden;
+  }
+
+  .curved-slideshow__slide[data-active],
+  .curved-slideshow__slide[data-leaving] {
+    visibility: visible;
+  }
+
+  .curved-slideshow__background {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--cs-background, transparent);
+  }
+
+  .curved-slideshow__background img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .curved-slideshow__background::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--cs-overlay-color);
+    opacity: var(--cs-overlay-opacity);
+  }
+
+  .curved-slideshow__content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 40px var(--cs-gutter) calc(var(--cs-wave-height) + var(--cs-controls-space));
+  }
+
+  .curved-slideshow__text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    min-width: 0;
+    max-width: var(--cs-text-width);
+  }
+
+  .curved-slideshow__heading.curved-slideshow__heading {
+    margin: 0;
+    color: inherit;
+    font-size: var(--cs-heading-size-mobile);
+    line-height: 1.15;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  .curved-slideshow__description {
+    font-size: var(--cs-text-size);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .curved-slideshow__description :is(p, a, li) {
+    color: inherit;
+  }
+
+  .curved-slideshow__description p {
+    margin: 0;
+  }
+
+  .curved-slideshow__description p + p {
+    margin-top: 0.75em;
+  }
+
+  .curved-slideshow__button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 10px 28px;
+    border-radius: 999px;
+    background: #fff;
+    color: #0b4a5e;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 160ms ease-out;
+  }
+
+  .curved-slideshow__button:active {
+    transform: scale(0.97);
+  }
+
+  .curved-slideshow__media {
+    position: relative;
+    flex: 1 0 var(--cs-media-height-mobile);
+    min-width: 0;
+  }
+
+  .curved-slideshow__media :is(img, svg) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .curved-slideshow__wave {
+    position: absolute;
+    inset: auto 0 -1px;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: calc(var(--cs-wave-height) + 1px);
+    fill: var(--cs-wave-color, var(--color-background, #fff));
+    pointer-events: none;
+  }
+
+  .curved-slideshow__wave--flip {
+    transform: scaleX(-1);
+  }
+
+  .curved-slideshow__controls {
+    position: absolute;
+    inset: auto 0 calc(var(--cs-wave-height) + 14px);
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 72px;
+    pointer-events: none;
+  }
+
+  .curved-slideshow__controls button {
+    pointer-events: auto;
+  }
+
+  .curved-slideshow__dot,
+  .curved-slideshow__toggle {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .curved-slideshow__dot::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.5;
+    transition: opacity 200ms ease-out, transform 200ms ease-out;
+  }
+
+  .curved-slideshow__dot[aria-current='true']::before {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+
+  .curved-slideshow__toggle span {
+    display: grid;
+    place-items: center;
+  }
+
+  .curved-slideshow__toggle svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .curved-slideshow__toggle .curved-slideshow__icon-play,
+  .curved-slideshow__toggle[data-paused] .curved-slideshow__icon-pause {
+    display: none;
+  }
+
+  .curved-slideshow__toggle[data-paused] .curved-slideshow__icon-play {
+    display: grid;
+  }
+
+  .curved-slideshow__arrow {
+    position: absolute;
+    bottom: calc(var(--cs-wave-height) + 14px);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.85);
+    color: #0b4a5e;
+    cursor: pointer;
+    transition: background-color 160ms ease-out, transform 160ms ease-out;
+  }
+
+  .curved-slideshow__arrow:active {
+    transform: scale(0.95);
+  }
+
+  .curved-slideshow__arrow svg {
+    width: 10px;
+    height: 16px;
+  }
+
+  .curved-slideshow__arrow--previous {
+    left: 16px;
+  }
+
+  .curved-slideshow__arrow--next {
+    right: 16px;
+  }
+
+  .curved-slideshow :is(button, a):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .curved-slideshow__arrow:hover {
+      background: #fff;
+    }
+  }
+
+  @media screen and (min-width: 750px) {
+    .curved-slideshow {
+      --cs-gutter: 56px;
+    }
+
+    .curved-slideshow--multiple {
+      --cs-controls-space: 60px;
+    }
+
+    .curved-slideshow--arrows {
+      --cs-gutter: 84px;
+    }
+
+    .curved-slideshow__slide {
+      min-height: var(--cs-height);
+    }
+
+    .curved-slideshow__content {
+      flex-direction: row;
+      gap: 40px;
+      padding-top: 16px;
+    }
+
+    .curved-slideshow__slide--image-left .curved-slideshow__content {
+      flex-direction: row-reverse;
+    }
+
+    .curved-slideshow__text {
+      flex: 0 1 var(--cs-text-width);
+      justify-content: center;
+      padding-block: 24px;
+    }
+
+    .curved-slideshow__heading.curved-slideshow__heading {
+      font-size: min(var(--cs-heading-size), 5vw);
+    }
+
+    .curved-slideshow__media {
+      flex: 1 1 50%;
+    }
+
+    .curved-slideshow__slide--image-right .curved-slideshow__media img {
+      object-position: right center;
+    }
+
+    .curved-slideshow__slide--image-left .curved-slideshow__media img {
+      object-position: left center;
+    }
+
+    .curved-slideshow__arrow {
+      top: calc((100% - var(--cs-wave-height)) / 2 - 22px);
+      bottom: auto;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('curved-slideshow')) {
+    customElements.define(
+      'curved-slideshow',
+      class CurvedSlideshow extends HTMLElement {
+        index = 0;
+        timer = 0;
+        /** Reasons autoplay is currently on hold; it only runs while this is empty. */
+        holds = new Set();
+        animations = [];
+
+        connectedCallback() {
+          this.slides = [...this.querySelectorAll('.curved-slideshow__slide')];
+          if (this.slides.length < 2) return;
+
+          this.dots = [...this.querySelectorAll('[data-dot]')];
+          this.toggle = this.querySelector('[data-toggle]');
+          this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+          this.controller = new AbortController();
+          const { signal } = this.controller;
+          const on = (target, type, handler) => target.addEventListener(type, handler, { signal });
+
+          on(this, 'click', (event) => {
+            const button = event.target.closest('button');
+            if (!button) return;
+            if (button.matches('[data-previous]')) this.go(this.index - 1, -1);
+            else if (button.matches('[data-next]')) this.go(this.index + 1, 1);
+            else if (button === this.toggle) this.setHold('user', !this.holds.has('user'));
+            else if (this.dots.includes(button)) this.go(this.dots.indexOf(button));
+          });
+
+          if (this.dataset.pauseOnHover === 'true') {
+            on(this, 'pointerenter', (event) => event.pointerType === 'mouse' && this.setHold('hover', true));
+            on(this, 'pointerleave', () => this.setHold('hover', false));
+          }
+
+          /* Keyboard focus only: a mouse click on an arrow must not stop autoplay for good. */
+          on(this, 'focusin', (event) => this.setHold('focus', event.target.matches(':focus-visible')));
+          on(this, 'focusout', () => this.setHold('focus', false));
+          on(document, 'visibilitychange', () => this.setHold('hidden', document.hidden));
+
+          let start = null;
+          on(this, 'pointerdown', (event) => {
+            if (event.pointerType === 'mouse' || !event.isPrimary) return;
+            start = { x: event.clientX, y: event.clientY };
+          });
+          on(this, 'pointercancel', () => (start = null));
+          on(this, 'pointerup', (event) => {
+            if (!start || !event.isPrimary) return;
+            const x = event.clientX - start.x;
+            const y = event.clientY - start.y;
+            start = null;
+            if (Math.abs(x) < 40 || Math.abs(x) < Math.abs(y)) return;
+            const direction = x < 0 ? 1 : -1;
+            this.go(this.index + direction, direction);
+          });
+
+          /* Theme editor: show the slide being edited and stay on it. */
+          on(this, 'shopify:block:select', (event) => {
+            const index = this.slides.indexOf(event.target);
+            if (index < 0) return;
+            this.setHold('editor', true);
+            this.go(index, 1, true);
+          });
+          on(this, 'shopify:block:deselect', () => this.setHold('editor', false));
+
+          this.setHold('hidden', document.hidden);
+          this.setHold('user', this.reducedMotion.matches);
+        }
+
+        disconnectedCallback() {
+          clearTimeout(this.timer);
+          this.controller?.abort();
+        }
+
+        setHold(reason, active) {
+          if (active) this.holds.add(reason);
+          else this.holds.delete(reason);
+
+          if (reason === 'user' && this.toggle) {
+            const { labelPlay, labelPause } = this.toggle.dataset;
+            this.toggle.toggleAttribute('data-paused', active);
+            this.toggle.setAttribute('aria-label', active ? labelPlay : labelPause);
+          }
+          this.schedule();
+        }
+
+        schedule() {
+          clearTimeout(this.timer);
+          if (this.dataset.autoplay !== 'true' || this.holds.size > 0) return;
+          this.timer = setTimeout(() => this.go(this.index + 1, 1), Number(this.dataset.interval) || 5000);
+        }
+
+        go(target, direction = Math.sign(target - this.index), instant = false) {
+          const next = (target + this.slides.length) % this.slides.length;
+          this.schedule();
+          if (next === this.index) return;
+
+          /* Settle any transition still running so fast clicks never stack up. */
+          this.animations.forEach((animation) => animation.cancel());
+          this.slides.forEach((slide) => slide.removeAttribute('data-leaving'));
+
+          const leaving = this.slides[this.index];
+          const entering = this.slides[next];
+          this.index = next;
+
+          leaving.removeAttribute('data-active');
+          leaving.inert = true;
+          entering.setAttribute('data-active', '');
+          entering.inert = false;
+          this.dots.forEach((dot, index) => {
+            if (index === next) dot.setAttribute('aria-current', 'true');
+            else dot.removeAttribute('aria-current');
+          });
+
+          if (instant || this.reducedMotion.matches) {
+            this.animations = [];
+            return;
+          }
+
+          leaving.setAttribute('data-leaving', '');
+          const fade = this.dataset.effect === 'fade';
+          const options = { duration: fade ? 500 : 650, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
+          const shift = (percent) => ({ transform: `translateX(${percent}%)` });
+
+          this.animations = fade
+            ? [
+                leaving.animate([{ opacity: 1 }, { opacity: 0 }], options),
+                entering.animate([{ opacity: 0 }, { opacity: 1 }], options),
+              ]
+            : [
+                leaving.animate([shift(0), shift(-100 * direction)], options),
+                entering.animate([shift(100 * direction), shift(0)], options),
+              ];
+          this.animations[0].onfinish = () => leaving.removeAttribute('data-leaving');
+        }
+      }
+    );
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Slideshow curvo",
+  "tag": "section",
+  "class": "section-curved-slideshow",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "max_blocks": 10,
+  "settings": [
+    { "type": "header", "content": "Cambio de slide" },
+    { "type": "checkbox", "id": "autoplay", "label": "Cambiar automáticamente", "default": true },
+    {
+      "type": "range",
+      "id": "autoplay_seconds",
+      "label": "Tiempo entre slides",
+      "min": 1,
+      "max": 30,
+      "step": 1,
+      "unit": "s",
+      "default": 5,
+      "visible_if": "{{ section.settings.autoplay }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "pause_on_hover",
+      "label": "Pausar al pasar el mouse",
+      "default": true,
+      "visible_if": "{{ section.settings.autoplay }}"
+    },
+    {
+      "type": "select",
+      "id": "effect",
+      "label": "Efecto",
+      "options": [
+        { "value": "slide", "label": "Deslizar" },
+        { "value": "fade", "label": "Fundido" }
+      ],
+      "default": "slide"
+    },
+    { "type": "checkbox", "id": "show_arrows", "label": "Mostrar flechas", "default": true },
+    { "type": "checkbox", "id": "show_dots", "label": "Mostrar puntos", "default": true },
+    { "type": "header", "content": "Fondo" },
+    {
+      "type": "image_picker",
+      "id": "background_image",
+      "label": "Imagen de fondo general",
+      "info": "Se usa en los slides que no tengan su propia imagen de fondo."
+    },
+    {
+      "type": "color_background",
+      "id": "background",
+      "label": "Color de fondo",
+      "default": "linear-gradient(90deg, #2bcaf7 0%, #a5e6f8 100%)"
+    },
+    { "type": "color", "id": "overlay_color", "label": "Color de la capa sobre el fondo", "default": "#00324a" },
+    {
+      "type": "range",
+      "id": "overlay_opacity",
+      "label": "Opacidad de la capa",
+      "info": "Súbela si el texto no se lee bien.",
+      "min": 0,
+      "max": 90,
+      "step": 5,
+      "unit": "%",
+      "default": 0
+    },
+    { "type": "header", "content": "Separador curvo" },
+    {
+      "type": "select",
+      "id": "wave_shape",
+      "label": "Forma",
+      "options": [
+        { "value": "wave", "label": "Onda" },
+        { "value": "arc_down", "label": "Arco hacia abajo" },
+        { "value": "arc_up", "label": "Arco hacia arriba" },
+        { "value": "none", "label": "Sin curva" }
+      ],
+      "default": "wave"
+    },
+    {
+      "type": "range",
+      "id": "wave_height",
+      "label": "Altura de la curva",
+      "min": 10,
+      "max": 200,
+      "step": 5,
+      "unit": "px",
+      "default": 40,
+      "visible_if": "{{ section.settings.wave_shape != 'none' }}"
+    },
+    {
+      "type": "color",
+      "id": "wave_color",
+      "label": "Color de la curva",
+      "info": "Usa el color de la sección que sigue. Vacío: fondo del tema.",
+      "visible_if": "{{ section.settings.wave_shape != 'none' }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "wave_flip",
+      "label": "Invertir horizontalmente",
+      "default": false,
+      "visible_if": "{{ section.settings.wave_shape == 'wave' }}"
+    },
+    { "type": "header", "content": "Tamaño" },
+    {
+      "type": "range",
+      "id": "height",
+      "label": "Altura en computadora",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "unit": "px",
+      "default": 640
+    },
+    {
+      "type": "range",
+      "id": "media_height_mobile",
+      "label": "Altura de la imagen en celular",
+      "min": 160,
+      "max": 500,
+      "step": 10,
+      "unit": "px",
+      "default": 280
+    },
+    { "type": "header", "content": "Texto" },
+    { "type": "color", "id": "text_color", "label": "Color del texto", "default": "#ffffff" },
+    {
+      "type": "range",
+      "id": "heading_size",
+      "label": "Título en computadora",
+      "min": 24,
+      "max": 96,
+      "step": 2,
+      "unit": "px",
+      "default": 48
+    },
+    {
+      "type": "range",
+      "id": "heading_size_mobile",
+      "label": "Título en celular",
+      "min": 20,
+      "max": 60,
+      "step": 2,
+      "unit": "px",
+      "default": 32
+    },
+    {
+      "type": "range",
+      "id": "text_size",
+      "label": "Descripción",
+      "min": 12,
+      "max": 28,
+      "step": 1,
+      "unit": "px",
+      "default": 18
+    },
+    {
+      "type": "range",
+      "id": "text_width",
+      "label": "Ancho máximo del texto",
+      "min": 300,
+      "max": 1000,
+      "step": 10,
+      "unit": "px",
+      "default": 620
+    }
+  ],
+  "blocks": [
+    {
+      "type": "slide",
+      "name": "Slide",
+      "settings": [
+        { "type": "image_picker", "id": "front_image", "label": "Imagen delantera", "info": "Recomendado: PNG o WebP con fondo transparente." },
+        {
+          "type": "select",
+          "id": "image_position",
+          "label": "Posición de la imagen delantera",
+          "options": [
+            { "value": "left", "label": "Izquierda" },
+            { "value": "right", "label": "Derecha" }
+          ],
+          "default": "right"
+        },
+        { "type": "image_picker", "id": "background_image", "label": "Imagen de fondo" },
+        { "type": "inline_richtext", "id": "heading", "label": "Título", "default": "Título del slide" },
+        {
+          "type": "select",
+          "id": "heading_tag",
+          "label": "Etiqueta del título",
+          "info": "Usa H1 solo una vez por página.",
+          "options": [
+            { "value": "h1", "label": "H1" },
+            { "value": "h2", "label": "H2" },
+            { "value": "h3", "label": "H3" }
+          ],
+          "default": "h2"
+        },
+        { "type": "richtext", "id": "text", "label": "Descripción", "default": "<p>Escribe aquí la descripción.</p>" },
+        { "type": "text", "id": "button_label", "label": "Texto del botón" },
+        { "type": "url", "id": "button_link", "label": "Enlace del botón", "info": "El botón aparece cuando tiene texto y enlace." }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Slideshow curvo",
+      "category": "t:categories.banners",
+      "blocks": [
+        {
+          "type": "slide",
+          "settings": {
+            "heading": "Equipamiento Odontológico",
+            "text": "<p>Ofrecemos unidades odontológicas de alta calidad, diseñadas para brindar comodidad, precisión y eficiencia en cada procedimiento. Nuestros equipos combinan tecnología, ergonomía y durabilidad para optimizar el trabajo del profesional y ofrecer la mejor experiencia a sus pacientes.</p>"
+          }
+        },
+        { "type": "slide" }
+      ]
+    }
+  ]
+}
+{% endschema %}
