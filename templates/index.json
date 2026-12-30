@@ -9,10 +9,10 @@
  */
 {
   "sections": {
-    "curved_slideshow_6PMEbz": {
+    "curved_slideshow_JXqHgC": {
       "type": "curved-slideshow",
       "blocks": {
-        "slide_JkHgmN": {
+        "slide_7RfrjX": {
           "type": "slide",
           "settings": {
             "image_position": "right",
@@ -23,7 +23,7 @@
             "button_link": ""
           }
         },
-        "slide_rQJyc6": {
+        "slide_ce9maQ": {
           "type": "slide",
           "settings": {
             "image_position": "right",
@@ -36,8 +36,8 @@
         }
       },
       "block_order": [
-        "slide_JkHgmN",
-        "slide_rQJyc6"
+        "slide_7RfrjX",
+        "slide_ce9maQ"
       ],
       "name": "Slideshow curvo",
       "settings": {
@@ -47,8 +47,8 @@
         "effect": "slide",
         "show_arrows": true,
         "show_dots": true,
-        "background": "radial-gradient(rgba(226, 201, 159, 1), rgba(0, 0, 0, 1) 100%)",
-        "overlay_color": "#00324a",
+        "background": "radial-gradient(rgba(0, 0, 0, 1), rgba(51, 51, 51, 1) 49%, rgba(51, 51, 51, 1) 100%)",
+        "overlay_color": "{{ settings.color_palette.background }}",
         "overlay_opacity": 0,
         "wave_shape": "wave",
         "wave_height": 40,
@@ -264,7 +264,7 @@
     }
   },
   "order": [
-    "curved_slideshow_6PMEbz",
+    "curved_slideshow_JXqHgC",
     "product_list_fa6P9H"
   ]
 }
